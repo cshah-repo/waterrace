@@ -53,8 +53,8 @@ scene.fogMode=BJS.Scene.FOGMODE_EXP2;scene.fogDensity=1/1500;scene.fogColor=new 
 scene.setRenderingAutoClearDepthStencil(1,true,true,false);
 const camera=new BJS.FreeCamera('cam',new BJS.Vector3(0,5,0),scene);
 camera.minZ=0.4;camera.maxZ=9000;camera.fov=1.1;
-const hemi=new BJS.HemisphericLight('hemi',new BJS.Vector3(0,1,0),scene);hemi.intensity=0.6;hemi.groundColor=new BJS.Color3(0.12,0.2,0.26);
-const sun=new BJS.DirectionalLight('sun',new BJS.Vector3(-SUN_DIR[0],-SUN_DIR[1],-SUN_DIR[2]),scene);sun.intensity=1.15;sun.diffuse=new BJS.Color3(1,0.9,0.74);
+const hemi=new BJS.HemisphericLight('hemi',new BJS.Vector3(0,1,0),scene);hemi.intensity=0.95;hemi.groundColor=new BJS.Color3(0.12,0.2,0.26);
+const sun=new BJS.DirectionalLight('sun',new BJS.Vector3(-SUN_DIR[0],-SUN_DIR[1],-SUN_DIR[2]),scene);sun.intensity=1.5;sun.diffuse=new BJS.Color3(1,0.9,0.74);
 const PIPE=new BJS.DefaultRenderingPipeline('fx',true,scene,[camera]);
 PIPE.samples=4;PIPE.bloomEnabled=true;PIPE.bloomThreshold=0.75;PIPE.bloomWeight=0.45;PIPE.bloomKernel=48;PIPE.bloomScale=0.5;
 PIPE.imageProcessingEnabled=true;PIPE.imageProcessing.toneMappingEnabled=true;
@@ -64,6 +64,7 @@ PIPE.grainEnabled=true;PIPE.grain.intensity=4;PIPE.grain.animated=true;
 
 const OBJ_MAT=new BJS.StandardMaterial('obj',scene);
 OBJ_MAT.specularColor=new BJS.Color3(0.3,0.3,0.3);OBJ_MAT.specularPower=48;OBJ_MAT.backFaceCulling=false;
+OBJ_MAT.emissiveColor=new BJS.Color3(0.12,0.12,0.12);
 function glowMat(name,c){const m=new BJS.StandardMaterial(name,scene);m.diffuseColor=new BJS.Color3(0,0,0);m.specularColor=new BJS.Color3(0,0,0);
   m.emissiveColor=new BJS.Color3(c[0],c[1],c[2]);m.backFaceCulling=false;return m}
 
@@ -225,10 +226,15 @@ const ISL=[];
 })();
 
 /* ramps and balloon pickups */
-const RAMPS=[0.22,0.52,0.81].map(f=>Math.round(M*f));
+/* ramps sit on the straightest stretch near each target point, clear of the buoy gates */
+const RAMPS=[0.22,0.52,0.81].map(f=>{const c=Math.round(M*f),span=Math.round(M*0.05);let best=c,bs=-2;
+  for(let o=-span;o<=span;o++){const i=(c+o+M)%M;
+    if(BUOYS.some(b=>{let d=Math.abs(i-b.idx);d=Math.min(d,M-d);return d<18}))continue;
+    const a=(i-12+M)%M,e=(i+12)%M,s=DX[a]*DX[e]+DZ[a]*DZ[e];
+    if(s>bs){bs=s;best=i}}
+  return best});
+/* balloons are unlimited for the player, so there are no pickups on the course */
 const BALLOON_PICKS=[];
-for(let k=0;k<12;k++){const idx=Math.round(M*(0.04+0.95*k/12))%M,lat=((k*7)%5-2)*5;
-  BALLOON_PICKS.push({x:TX[idx]+RX[idx]*lat,z:TZ[idx]+RZ[idx]*lat,t:0})}
 function buildRamps(){const mb=new MB(),col=[1,.85,.12],edge=[1,.22,.35];
   for(const r of RAMPS){const p=[TX[r],TZ[r]],d=[DX[r],DZ[r]],R=[RX[r],RZ[r]],Wd=14;
     const pt=(al,lat,h)=>[p[0]+d[0]*al+R[0]*lat,h,p[1]+d[1]*al+R[1]*lat];
@@ -426,6 +432,23 @@ function place(node,m){BJS.Matrix.FromArray(m).decompose(_s,_q,_p);node.position
 /* ───────────────────────── particles & foam splats ───────────────────────── */
 const PMAX=9000,PD=new Float32Array(PMAX*10),PBUF=new Float32Array((PMAX+800)*5);let pHead=0;
 function emit(x,y,z,vx,vy,vz,life,size,al){if(al===undefined){if(Math.random()<0.3){size*=3.2;al=0.13;life*=1.3;vy*=0.7}else{size*=0.42;al=0.85}}const i=(pHead++%PMAX)*10;PD[i+9]=al;PD[i]=x;PD[i+1]=y;PD[i+2]=z;PD[i+3]=vx;PD[i+4]=vy;PD[i+5]=vz;PD[i+6]=life;PD[i+7]=life;PD[i+8]=size}
+/* spectators: boats with riders anchored in the infield, turned to face the nearest stretch of track */
+const SPECT=(function(){const r=rng(99),out=[];
+  let cx=0,cz=0;for(let i=0;i<M;i++){cx+=TX[i];cz+=TZ[i]}cx/=M;cz/=M;
+  const inside=(x,z)=>{let c=false;for(let i=0,j=M-1;i<M;j=i++){const xi=TX[i],zi=TZ[i],xj=TX[j],zj=TZ[j];
+    if((zi>z)!==(zj>z)&&x<(xj-xi)*(z-zi)/(zj-zi)+xi)c=!c}return c};
+  for(let g=0;g<5000&&out.length<22;g++){const x=cx+(r()-.5)*420,z=cz+(r()-.5)*420;
+    if(!inside(x,z)||distToTrack(x,z)<55)continue;
+    if(ISL.some(I=>Math.hypot(x-I.x,z-I.z)<I.rs+12))continue;
+    let bi=0,bd=1e9;for(let i=0;i<M;i+=2){const q=Math.hypot(x-TX[i],z-TZ[i]);if(q<bd){bd=q;bi=i}}
+    out.push({x,z,th:Math.atan2(TX[bi]-x,TZ[bi]-z),k:out.length%4,ph:r()*6.28})}
+  return out})();
+const SPEC_SKI=SPECT.map((s,i)=>inst(MESH.ski[s.k],'spS'+i));
+const SPEC_RIDER=SPECT.map((s,i)=>inst(MESH.rider[s.k],'spR'+i));
+function placeSpectators(){SPECT.forEach((s,i)=>{const y=waveH(s.x,s.z,T);
+  const m=M4.chain(M4.tr(s.x,y,s.z),M4.ry(s.th),M4.rz(Math.sin(T*1.3+s.ph)*0.03));
+  place(SPEC_SKI[i],m);
+  place(SPEC_RIDER[i],M4.chain(m,M4.tr(0,0.64,-0.35),M4.rx(-0.2+Math.sin(T*2+s.ph)*0.08)))})}
 let SPL=[];
 function splat(x,z,r,i){if(SPL.length<4096*4)SPL.push(x,z,r,i)}
 /* particles: one point-cloud mesh; unused slots are parked far below the world and clipped */
@@ -596,7 +619,7 @@ function stepBoat(b,dt,inp,frozen){
 }
 const shots=[],BALLOONS=[];const SHOT_V=38;
 /* water balloons: thrown by collecting a pickup, burst on a boat or the water */
-function throwBalloon(b){if(b.balloons<=0||b.bcool>0||b.flipT>0)return;b.balloons--;b.bcool=0.7;
+function throwBalloon(b){if(b.bcool>0||b.flipT>0)return;if(!b.player){if(b.balloons<=0)return;b.balloons--}b.bcool=0.7;
   const sn=Math.sin(b.th),cs=Math.cos(b.th);
   BALLOONS.push({x:b.x+sn*2,y:b.y+1.6,z:b.z+cs*2,vx:b.vx+sn*30,vy:6,vz:b.vz+cs*30,life:2.6,own:b})}
 function stepBalloons(dt){
@@ -731,7 +754,7 @@ function drawHUD(dt){
   $('lapN').textContent=clamp(pl.lap+1,1,LAPS);$('time').textContent=fmt(pl.fin?pl.finT:raceT);
   $('best').textContent=bestLap?'BEST LAP '+fmt(bestLap):'';
   $('spdN').textContent=Math.round(Math.hypot(pl.vx,pl.vz)*3.6);
-  $('scN').textContent=pl.score;$('bal').textContent=pl.balloons?'🎈'.repeat(pl.balloons):'no balloons';
+  $('scN').textContent=pl.score;$('bal').textContent='🎈 UNLIMITED';
   const fl=$('flow').children;for(let i=0;i<5;i++)fl[i].classList.toggle('on',i<pl.flow);
   $('tankI').style.width=(pl.tank*100).toFixed(0)+'%';$('tank').classList.toggle('low',pl.lock);
   const B=BUOYS[nb],el=$('buoy');
@@ -801,6 +824,7 @@ function render(dt){
   FLOATS.forEach((f,i)=>{const node=NODE.floats[i],dx=f[0]-cam.eye[0],dz=f[1]-cam.eye[2],near=dx*dx+dz*dz<=500*500;
     node.setEnabled(near);if(near)place(node,M4.tr(f[0],waveH(f[0],f[1],T),f[1]))});
 
+  placeSpectators();
   const n=stepParticles(dt);PART_MESH.setEnabled(n>0);
   PART_MAT.setFloat('uPS',Hh/(2*Math.tan(cam.fov/2)));
   const boost=state==='race'?clamp((sp-26)/9,0,1):0;

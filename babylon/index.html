@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#04121f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Swellbreaker (Babylon)</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@1,500;1,700;1,800&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden;background:#04121f;color:#fff;
+  font-family:"Barlow Condensed","Avenir Next Condensed","Arial Narrow",system-ui,sans-serif;font-style:italic;
+  -webkit-user-select:none;user-select:none;touch-action:none}
+canvas#gl{position:fixed;inset:0;width:100%;height:100%;display:block}
+.hidden{display:none!important}
+#hud{position:fixed;inset:0;pointer-events:none;text-shadow:0 2px 0 rgba(0,20,40,.55),0 0 18px rgba(0,30,60,.45)}
+#hud label{font-weight:700;font-size:15px;letter-spacing:.18em;opacity:.85;display:block}
+#pos{position:absolute;left:28px;top:18px;line-height:.9}
+#pos b{font-size:92px;font-weight:800}
+#pos sup{font-size:34px;font-weight:800;vertical-align:top;position:relative;top:14px;margin-left:2px}
+#pos span{font-size:26px;font-weight:700;opacity:.8;margin-left:8px}
+#lapSel{display:flex;align-items:center;justify-content:center;gap:14px;margin:12px 0}#lapSel>span{font-weight:800;letter-spacing:.15em;font-size:15px;opacity:.8}#lapSel b{font-size:44px;font-weight:800;min-width:50px;text-align:center;font-variant-numeric:tabular-nums}.lapb{width:52px;height:52px;border:2px solid #5ff2ff;background:rgba(0,40,80,.5);color:#fff;font-size:28px;font-weight:800;cursor:pointer}.lapb:disabled{opacity:.3;cursor:default}
+#sc{position:absolute;right:28px;top:196px;line-height:1;text-align:right}#sc b{font-size:46px;font-weight:800;font-variant-numeric:tabular-nums}#bal{font-size:24px;letter-spacing:.08em;margin-top:2px;min-height:26px}
+#lap{position:absolute;left:50%;top:18px;transform:translateX(-50%);text-align:center}
+#lap b{font-size:46px;font-weight:800}
+#lap .of{font-size:24px;font-weight:700;opacity:.8}
+#time{font-size:34px;font-weight:700;font-variant-numeric:tabular-nums;margin-top:-6px}
+#best{font-size:17px;font-weight:500;opacity:.85;font-variant-numeric:tabular-nums}
+#map{position:absolute;right:20px;top:18px;width:160px;height:160px}
+#spd{position:absolute;left:28px;bottom:24px;line-height:.9}
+#spd b{font-size:84px;font-weight:800;font-variant-numeric:tabular-nums}
+#spd span{font-size:24px;font-weight:700;opacity:.85;margin-left:6px}
+#flow{display:flex;gap:5px;margin:10px 0 6px}
+#flow i{width:34px;height:12px;transform:skewX(-18deg);background:rgba(255,255,255,.22);box-shadow:0 2px 0 rgba(0,20,40,.4);transition:background .2s}
+#flow i.on{background:#5ff2ff;box-shadow:0 0 14px #2fe6ff}
+#tank{width:190px;height:10px;transform:skewX(-18deg);background:rgba(255,255,255,.22);margin:10px 0 6px;box-shadow:0 2px 0 rgba(0,20,40,.4)}
+#tank i{display:block;height:100%;width:100%;background:#fff}#tank.low i{background:#ff5a4a}
+#buoy{position:absolute;left:50%;top:152px;transform:translateX(-50%);font-size:30px;font-weight:800;letter-spacing:.06em;white-space:nowrap;
+  padding:2px 18px;border-radius:4px;background:rgba(0,18,36,.35)}
+#buoy.r{color:#ff5a4a}#buoy.y{color:#ffd83a}
+#msg{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);font-size:76px;font-weight:800;letter-spacing:.03em;white-space:nowrap;opacity:0;transition:opacity .25s}
+#msg.big{font-size:150px}
+#warn{position:absolute;left:50%;top:56%;transform:translateX(-50%);font-size:36px;font-weight:800;color:#ff5a4a;letter-spacing:.1em;white-space:nowrap}
+#keys{position:absolute;right:22px;bottom:20px;font-size:17px;font-weight:500;opacity:.8;text-align:right;line-height:1.35}
+.panel{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;
+  background:radial-gradient(ellipse at center,rgba(2,22,44,.25),rgba(2,14,30,.72));padding:24px}
+.panel h1{font-size:clamp(52px,10.5vw,170px);font-weight:800;letter-spacing:.01em;line-height:.85;
+  text-shadow:0 5px 0 #0a5fb8,0 10px 40px rgba(0,60,140,.8)}
+.panel h1 em{color:#5ff2ff;font-style:italic}
+.panel h2{font-size:26px;font-weight:700;letter-spacing:.42em;margin:14px 0 30px;opacity:.9}
+.panel p{font-size:21px;font-weight:500;max-width:620px;line-height:1.35;margin-bottom:10px;text-shadow:0 2px 8px rgba(0,20,40,.8)}
+.panel p b{font-weight:800}.red{color:#ff6a5a}.yel{color:#ffd83a}.cy{color:#5ff2ff}
+button.go{pointer-events:auto;margin-top:22px;font:inherit;font-weight:800;font-size:34px;letter-spacing:.12em;color:#04213a;
+  background:linear-gradient(#aaf8ff,#35d9f5);border:0;padding:12px 54px;transform:skewX(-10deg);cursor:pointer;
+  box-shadow:0 6px 0 #0a6fa8,0 14px 40px rgba(0,80,160,.6)}
+button.go:hover{filter:brightness(1.1)}button.go:active{transform:skewX(-10deg) translateY(4px);box-shadow:0 2px 0 #0a6fa8}
+table{border-collapse:collapse;margin:8px 0 6px;font-size:30px;font-weight:700;font-variant-numeric:tabular-nums}
+td{padding:3px 22px;text-align:left}td:last-child{text-align:right}tr.me td{color:#5ff2ff}#resTab tr.hd td{opacity:.55;font-size:13px}#resTab tr.win td{color:#ffd21a;font-weight:800}
+#touch{position:fixed;inset:0;pointer-events:none;display:none}
+body.touch #touch{display:block}body.touch #keys{display:none}
+#touch div{position:absolute;bottom:26px;width:92px;height:92px;border-radius:50%;background:rgba(255,255,255,.16);border:2px solid rgba(255,255,255,.5);
+  pointer-events:auto;font-size:44px;font-style:normal;display:flex;align-items:center;justify-content:center}
+#tf{left:24px;font-size:20px!important;font-weight:800;font-style:italic!important}#tt{right:24px;bottom:150px!important;width:70px!important;height:70px!important;font-size:12px!important;font-weight:800}#tl{right:132px}#tr{right:24px}#tb{left:24px;bottom:150px!important;width:70px!important;height:70px!important;font-size:18px!important;font-weight:800}
+body.touch #spd{bottom:auto;top:120px}body.touch #spd b{font-size:56px}
+#err{position:fixed;left:10px;bottom:10px;right:10px;color:#ffb0a0;font:12px monospace;white-space:pre-wrap;font-style:normal;pointer-events:none}
+@media (max-width:700px){#pos b{font-size:60px}#map{width:110px;height:110px}#msg{font-size:44px}#msg.big{font-size:96px}#buoy{font-size:22px;top:112px}#keys{display:none}}
+
+.rot{display:none;color:#ffd83a}
+body:has(#title:not(.hidden)) #touch{display:none}
+@media (orientation:portrait) and (pointer:coarse){.rot{display:block}}
+.panel{overflow-y:auto}.panel>*:first-child{margin-top:auto}.panel>*:last-child{margin-bottom:auto}
+#touch div{width:clamp(70px,17vmin,92px);height:clamp(70px,17vmin,92px);bottom:calc(20px + env(safe-area-inset-bottom))}
+#tt{bottom:calc(140px + env(safe-area-inset-bottom))!important}
+#pos{left:calc(28px + env(safe-area-inset-left))}#spd{left:calc(28px + env(safe-area-inset-left))}
+#map{right:calc(20px + env(safe-area-inset-right))}#sc{right:calc(28px + env(safe-area-inset-right))}
+@media (max-width:700px){table{font-size:20px}td{padding:3px 8px}#resPos{font-size:110px!important}}
+/* portrait phones and tablets */
+@media (max-aspect-ratio:1/1){
+  #pos{top:12px}#pos b{font-size:56px}#pos sup{font-size:24px;top:8px}#pos span{font-size:18px}
+  #lap{top:12px}#lap b{font-size:34px}#lap .of{font-size:18px}#time{font-size:24px;margin-top:-4px}#best{font-size:14px}
+  #map{top:12px;width:100px;height:100px}
+  #sc{top:124px}#sc b{font-size:30px}#bal{font-size:16px;min-height:20px}
+  #buoy{font-size:18px;top:150px}
+  #spd{bottom:calc(20px + env(safe-area-inset-bottom))}#spd b{font-size:52px}#spd span{font-size:16px}
+  .panel{padding:16px}.panel h1{font-size:10vw}
+  body.touch #spd{top:auto;bottom:235px}.panel h2{font-size:16px;letter-spacing:.2em;margin:8px 0 16px}
+  .panel p{font-size:16px;line-height:1.3}button.go{font-size:26px;padding:10px 36px}
+  #msg{font-size:44px}#msg.big{font-size:80px}
+}
+/* short landscape phones */
+@media (max-height:500px){
+  #pos{top:10px}#pos b{font-size:58px}#pos span{font-size:18px}
+  #lap{top:10px}#lap b{font-size:34px}#time{font-size:24px;margin-top:-4px}#best{font-size:14px}
+  #map{top:10px;width:110px;height:110px}
+  #sc{top:130px}#sc b{font-size:28px}#bal{font-size:16px;min-height:20px}
+  #spd{bottom:12px}#spd b{font-size:50px}#spd span{font-size:16px}
+  #flow{margin:4px 0}#flow i{width:22px;height:8px}#tank{width:120px;margin:6px 0 4px}
+  #buoy{font-size:18px;top:112px}
+  .panel{padding:12px}.panel h1{font-size:48px}.panel h2{font-size:15px;margin:4px 0 10px}
+  .panel p{font-size:15px;line-height:1.25;margin-bottom:6px}button.go{font-size:24px;padding:8px 40px;margin-top:8px}
+  #lapSel{margin:6px 0}#lapSel b{font-size:32px}.lapb{width:42px;height:42px;font-size:22px}
+  #msg{font-size:52px}#msg.big{font-size:72px}
+  #touch div{width:74px;height:74px;bottom:calc(12px + env(safe-area-inset-bottom))}#tt{bottom:calc(100px + env(safe-area-inset-bottom))!important;width:58px!important;height:58px!important}
+  #tb{left:calc(112px + env(safe-area-inset-left))!important;bottom:calc(12px + env(safe-area-inset-bottom))!important}
+  #tf{left:calc(14px + env(safe-area-inset-left))}
+}
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+
+<div id="hud" class="hidden">
+  <div id="pos"><b id="posN">1</b><sup id="posS">st</sup><span>/ 4</span></div>
+  <div id="sc"><label>SCORE</label><b id="scN">0</b><div id="bal"></div></div>
+  <div id="lap"><label>LAP</label><b id="lapN">1</b><span class="of" id="lapOf"> / 3</span><div id="time">0:00.00</div><div id="best"></div></div>
+  <canvas id="map" width="320" height="320"></canvas>
+  <div id="spd"><b id="spdN">0</b><span>km/h</span><div id="flow"><i></i><i></i><i></i><i></i><i></i></div><label>FLOW</label><div id="tank"><i id="tankI"></i></div><label>WATER CANNON</label></div>
+  <div id="buoy"></div>
+  <div id="msg"></div>
+  <div id="warn"></div>
+  <div id="keys">W / ↑ throttle · A D / ← → steer · S / ↓ brake<br>SPACE water cannon · E balloon · R restart · M sound</div>
+</div>
+
+<div id="title" class="panel">
+  <h1>SWELL<em>BREAKER</em></h1>
+  <p class="rot">Best in landscape: rotate your phone</p>
+  <h2 id="ttl">CORAL CIRCUIT · 3 LAPS</h2>
+  <p>Ride the swell. Pass <b class="red">red buoys on the right</b> and <b class="yel">yellow buoys on the left</b> to build <b class="cy">Flow</b> and raise your top speed. Miss one and it's gone. Follow the glowing chevrons on the water.</p>
+  <p style="opacity:.85">W/↑ throttle · A D / ← → steer · S/↓ brake · <b>SPACE water cannon</b> — soak rivals for points. <b>E</b> throws balloons you grab on the course. Hit ramps for air points, and ram rivals at speed to flip them. Score = placement + points. Touch controls on mobile.</p>
+  <div id="lapSel"><span>LAPS</span><button class="lapb" id="lapDn">−</button><b id="lapV">3</b><button class="lapb" id="lapUp">+</button></div>
+  <button class="go" id="start">START RACE</button>
+</div>
+
+<div id="results" class="panel hidden">
+  <h2 id="resHead" style="margin-bottom:6px">FINISH</h2>
+  <h1 id="resPos" style="font-size:clamp(60px,11vw,140px)">1st</h1>
+  <table id="resTab"></table>
+  <p id="resBest"></p>
+  <button class="go" id="again">RACE AGAIN</button>
+</div>
+
+<div id="touch"><div id="tb">BRAKE</div><div id="tf">SPRAY</div><div id="tl">◀</div><div id="tr">▶</div><div id="tt">BALLOON</div></div>
+<div id="err"></div>
+
+<script src="bjs.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
